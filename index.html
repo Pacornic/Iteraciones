@@ -96,15 +96,16 @@
   .bi-send:hover{ background:#f0b24e; }
   .bi-pub{ flex-shrink:0; }
   /* tareas */
-  .tk-composer{ display:flex; gap:8px; margin-bottom:14px; }
+  .tk-composer{ display:flex; gap:8px; margin-bottom:14px; align-items:flex-start; }
   .tk-in{ flex:1; background:var(--surface); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:13.5px; padding:9px 11px; }
+  .tk-inta{ font-family:'IBM Plex Sans',sans-serif; resize:none; line-height:1.4; }
   .tk-in:focus{ outline:none; border-color:var(--amber); } .tk-add{ flex-shrink:0; }
   .tk-list{ display:flex; flex-direction:column; }
   .tk-row{ display:flex; align-items:center; gap:10px; padding:9px 2px; border-top:1px solid var(--line); }
   .tk-row:first-child{ border-top:none; }
   .tk-cb{ width:22px; height:22px; flex-shrink:0; border:1.5px solid var(--border); border-radius:6px; background:none; color:transparent; font-size:12px; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
   .tk-cb:hover{ border-color:var(--teal); } .tk-cb.on{ background:var(--teal); border-color:transparent; color:#08231c; }
-  .tk-tx{ flex:1; font-size:13.5px; color:var(--text); word-break:break-word; }
+  .tk-tx{ flex:1; font-size:13.5px; color:var(--text); word-break:break-word; white-space:pre-wrap; }
   .tk-row.done .tk-tx{ color:var(--faint); text-decoration:line-through; }
   .tk-del{ background:none; border:none; color:var(--faint); font-size:12px; cursor:pointer; opacity:.6; } .tk-del:hover{ color:var(--brick); opacity:1; }
   .tk-move{ flex-shrink:0; max-width:120px; background:var(--surface); border:1px solid var(--border); border-radius:6px; color:var(--muted); font-size:11px; padding:3px 4px; cursor:pointer; }
@@ -1869,10 +1870,12 @@ function renderBoard(){
 function renderTareas(g, host){
   g.tasks=g.tasks||[];
   const comp=document.createElement('div'); comp.className='tk-composer';
-  const inp=document.createElement('input'); inp.className='tk-in'; inp.placeholder='Nueva tarea… (imprimir, recortar, pegar…)';
+  const inp=document.createElement('textarea'); inp.className='tk-in tk-inta'; inp.rows=1; inp.placeholder='Nueva tarea… (imprimir, recortar, pegar…)';
+  inp.addEventListener('input',()=>{ inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,160)+'px'; });
   const bt=document.createElement('button'); bt.className='btn tk-add'; bt.textContent='Añadir';
-  const add=async()=>{ const t=inp.value.trim(); if(!t) return; g.tasks.push({ id:uid(), text:t, done:false, createdAt:Date.now() }); inp.value=''; await saveState(); renderBoard(); };
-  bt.onclick=add; inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } });
+  const add=async()=>{ const t=inp.value.replace(/\s+$/,''); if(!t) return; g.tasks.push({ id:uid(), text:t, done:false, createdAt:Date.now() }); inp.value=''; inp.style.height='auto'; await saveState(); renderBoard(); };
+  // Enter hace salto de línea; se añade con el botón o con Ctrl/Cmd+Enter.
+  bt.onclick=add; inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){ e.preventDefault(); add(); } });
   comp.appendChild(inp); comp.appendChild(bt); host.appendChild(comp);
   const list=document.createElement('div'); list.className='tk-list';
   if(!g.tasks.length){ const e=document.createElement('div'); e.className='empty'; e.innerHTML='<p>Sin tareas pendientes.<br>Apunta lo que haya que hacer para este juego.</p>'; list.appendChild(e); host.appendChild(list); return; }
