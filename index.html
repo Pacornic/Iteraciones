@@ -1471,7 +1471,12 @@ function renderFeriasPortada(){
   const host=$('portada'); host.innerHTML='';
   const inner=document.createElement('div'); inner.className='pt-inner';
   ptBack(inner,'← Inicio',goHome);
-  const all=state.fairs||[]; const upcoming=all.filter(f=>!f.past), past=all.filter(f=>f.past);
+  const all=state.fairs||[];
+  const now=new Date();
+  const isPast=f=> f.past || ((f.end||f.start) ? (new Date((f.end||f.start)+'T23:59') < now) : false);
+  const fStart=f=> (f.start? new Date(f.start+'T00:00').getTime() : (f.end? new Date(f.end+'T00:00').getTime() : Infinity));
+  const upcoming=all.filter(f=>!isPast(f)).sort((a,b)=>fStart(a)-fStart(b));   // más próxima arriba
+  const past=all.filter(isPast).sort((a,b)=>fStart(b)-fStart(a));               // más reciente primero
   const row=document.createElement('div'); row.className='pt-secrow';
   const sec=document.createElement('span'); sec.className='pt-sec'; sec.textContent='Próximas ferias · '+upcoming.length; row.appendChild(sec);
   const add=document.createElement('button'); add.className='btn'; add.textContent='＋ Nueva feria'; add.onclick=()=>openFairModal(false); row.appendChild(add);
@@ -2045,12 +2050,13 @@ function renderBitacora(g, host){
   fileIn.onchange=async(e)=>{ const files=[...e.target.files]; e.target.value=''; for(const f of files){ try{ const d=await compressImage(f,1024,0.7); biPendingImgs.push(d); }catch(err){} } renderPrev(); };
   const attach=document.createElement('button'); attach.className='bi-attach'; attach.textContent='+'; attach.title='Adjuntar imagen'; attach.onclick=()=>fileIn.click();
   const draw=document.createElement('button'); draw.className='bi-attach'; draw.textContent='✎'; draw.title='Dibujar'; draw.onclick=()=>openDraw((d)=>{ biPendingImgs.push(d); renderPrev(); });
-  const ta=document.createElement('textarea'); ta.className='bi-input'; ta.placeholder=''; ta.rows=1;
+  const ta=document.createElement('textarea'); ta.className='bi-input'; ta.placeholder='Escribe un comentario… (toca + para adjuntar una foto)'; ta.rows=1;
   ta.addEventListener('input',()=>{ ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight,160)+'px'; });
   ta.addEventListener('paste', async(e)=>{ const items=(e.clipboardData&&e.clipboardData.items)||[]; let found=false; for(const it of items){ if(it.type&&it.type.indexOf('image')===0){ const f=it.getAsFile(); if(f){ found=true; try{ const d=await compressImage(f,1024,0.7); biPendingImgs.push(d); }catch(err){} } } } if(found){ e.preventDefault(); renderPrev(); } });
   const doPublish=async()=>{ const text=ta.value.replace(/\s+$/,''); if(!text && !biPendingImgs.length) return; g.posts=g.posts||[]; g.posts.push({ id:uid(), by:myAuthorId(), byName:myAuthorName(), text, images:biPendingImgs.slice(), createdAt:Date.now() }); biPendingImgs=[]; await saveState(); renderBoard(); };
-  ta.addEventListener('keydown',(e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); doPublish(); } });
-  const send=document.createElement('button'); send.className='bi-send'; send.textContent='Guardar'; send.title='Guardar nota'; send.onclick=doPublish;
+  // Enter hace salto de línea (cómodo en móvil); se envía con el botón o con Ctrl/Cmd+Enter.
+  ta.addEventListener('keydown',(e)=>{ if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){ e.preventDefault(); doPublish(); } });
+  const send=document.createElement('button'); send.className='bi-send'; send.textContent='Enviar'; send.title='Enviar comentario (o Ctrl/Cmd+Enter)'; send.onclick=doPublish;
   rowc.appendChild(attach); rowc.appendChild(draw); rowc.appendChild(fileIn); rowc.appendChild(ta); rowc.appendChild(send); comp.appendChild(rowc);
   host.appendChild(comp);
   setTimeout(()=>{ const c=document.querySelector('.content'); if(c) c.scrollTop=c.scrollHeight; },0);
